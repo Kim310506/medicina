@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useState,useEffect} from "react";
+
 import {
   TextField,
   Button,
@@ -7,8 +8,11 @@ import {
   Paper,
   Grid,
   FormControl,
+  RadioGroup,
+  FormControlLabel,
   InputLabel,
   Select,
+  Radio,
   MenuItem,
   Slider,
 } from "@mui/material";
@@ -25,45 +29,49 @@ const DiseaseForm = () => {
   });
 
   // Todos los campos requeridos por los modelos
-  const [symptoms, setSymptoms] = useState({
-    // Diabetes
-    Pregnancies: 0,
-    Glucose: 0,
-    BloodPressure: 0,
-    SkinThickness: 0,
-    Insulin: 0,
-    BMI: 0,
-    DiabetesPedigreeFunction: 0,
-    Age: 0,
+ const [symptoms, setSymptoms] = useState({
+  // Diabetes
+  Glucose: 0,
+  BloodPressure: 0,
+  peso: 0,
+  estatura: 0,
+  BMI: 0,
+  Pregnancies: 0,
+  SkinThickness: 0,
+  Insulin: 0,
+  DiabetesPedigreeFunction: 0,
 
-    // Cáncer
-    radius_mean: 0,
-    texture_mean: 0,
-    perimeter_mean: 0,
-    area_mean: 0,
-    smoothness_mean: 0,
-    compactness_mean: 0,
-    concavity_mean: 0,
-    concave_points_mean: 0,
-    symmetry_mean: 0,
-    fractal_dimension_mean: 0,
+  // Cáncer de mama (según datos previos)
+  tumorSize: 0,
+  tumorTexture: '',
+  tumorPerimeter: 0,
+  tumorArea: 0,
+  surfaceSmoothness: 0,
+  compactness: 0,
+  hasConcavity: '',
+  concavePoints: 0,
+  symmetry: 0,
+  borderComplexity: 0,
 
-    // Enfermedad cardíaca
-    age: 0,
-    sex: 0,
-    cp: 0,
-    trestbps: 0,
-    chol: 0,
-    fbs: 0,
-    restecg: 0,
-    thalach: 0,
-    exang: 0,
-    oldpeak: 0,
-    slope: 0,
-    ca: 0,
-    thal: 0,
-  });
+  // Enfermedad Cardiaca
+  fbs: 0,
+  restecg: 0,
+  thalach: 0,
+  exang: 0,
+  oldpeak: 0,
+  slope: 0,
+  ca: 0,
+  trestbps: 0,
+  chol: 0,
+  cp: 0,
+});
 
+
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setSymptoms((prev) => ({ ...prev, [name]: value }));
+  };
   const [predictions, setPredictions] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -97,6 +105,7 @@ const DiseaseForm = () => {
     try {
       const response = await axios.post("http://localhost:5000/predict", {
         symptoms,
+        userInfo,
       });
 
       if (response.data.error) {
@@ -111,6 +120,16 @@ const DiseaseForm = () => {
       setLoading(false);
     }
   };
+useEffect(() => {
+  const { peso, estatura } = symptoms;
+  if (peso && estatura && estatura > 0) {
+    const bmiCalculado = parseFloat(peso) / (parseFloat(estatura) * parseFloat(estatura));
+    setSymptoms((prev) => ({
+      ...prev,
+      BMI: parseFloat(bmiCalculado.toFixed(1)),
+    }));
+  }
+}, [symptoms.peso, symptoms.estatura]);
 
   const handleDownloadPDF = async () => {
     try {
@@ -226,7 +245,7 @@ const DiseaseForm = () => {
               value={symptoms.Glucose}
               onChange={handleSliderChange("Glucose")}
               min={0}
-              max={200}
+              max={500}
               step={1}
               valueLabelDisplay="auto"
             />
@@ -246,7 +265,7 @@ const DiseaseForm = () => {
               value={symptoms.BloodPressure}
               onChange={handleSliderChange("BloodPressure")}
               min={0}
-              max={150}
+              max={200}
               step={1}
               valueLabelDisplay="auto"
             />
@@ -259,76 +278,416 @@ const DiseaseForm = () => {
               inputProps={{ min: 0 }}
             />
           </Grid>
+<Grid item xs={12} sm={6} md={4}>
+  <Typography gutterBottom>Peso (kg)</Typography>
+  <TextField
+    fullWidth
+    value={symptoms.peso}
+    onChange={handleSymptomsChange}
+    name="peso"
+    type="number"
+    inputProps={{ step: "0.1", min: 0 }}
+  />
+</Grid>
+
+<Grid item xs={12} sm={6} md={4}>
+  <Typography gutterBottom>Estatura (m)</Typography>
+  <TextField
+    fullWidth
+    value={symptoms.estatura}
+    onChange={handleSymptomsChange}
+    name="estatura"
+    type="number"
+    inputProps={{ step: "0.01", min: 0 }}
+  />
+</Grid>
 
           <Grid item xs={12} sm={6} md={4}>
-            <Typography gutterBottom>Índice de Masa Corporal (BMI)</Typography>
-            <Slider
-              value={symptoms.BMI}
-              onChange={handleSliderChange("BMI")}
-              min={0}
-              max={50}
-              step={0.1}
-              valueLabelDisplay="auto"
-            />
-            <TextField
-              fullWidth
-              value={symptoms.BMI}
-              onChange={handleSymptomsChange}
-              name="BMI"
-              type="number"
-              inputProps={{ step: "0.1", min: 0 }}
-            />
-          </Grid>
+  <Typography gutterBottom>Índice de Masa Corporal (BMI)</Typography>
+  <Slider
+    value={symptoms.BMI}
+    min={0}
+    max={50}
+    step={0.1}
+    valueLabelDisplay="auto"
+    disabled
+  />
+  <TextField
+    fullWidth
+    value={symptoms.BMI}
+    name="BMI"
+    type="number"
+    inputProps={{ step: "0.1", min: 0 }}
+    disabled
+  />
+</Grid>
+
+          <Grid item xs={12} sm={6} md={4}>
+  <TextField
+    fullWidth
+    label="Número de Embarazos"
+    name="Pregnancies"
+    type="number"
+    value={symptoms.Pregnancies}
+    onChange={handleSymptomsChange}
+    inputProps={{ min: 0 }}
+  />
+</Grid>
+
+<Grid item xs={12} sm={6} md={4}>
+  <TextField
+    fullWidth
+    label="Espesor del Pliegue Cutáneo (mm)"
+    name="SkinThickness"
+    type="number"
+    value={symptoms.SkinThickness}
+    onChange={handleSymptomsChange}
+    inputProps={{ min: 0 }}
+  />
+</Grid>
+
+<Grid item xs={12} sm={6} md={4}>
+  <TextField
+    fullWidth
+    label="Nivel de Insulina (mu U/ml)"
+    name="Insulin"
+    type="number"
+    value={symptoms.Insulin}
+    onChange={handleSymptomsChange}
+    inputProps={{ min: 0 }}
+  />
+</Grid>
+
+<Grid item xs={12} sm={6} md={4}>
+  <FormControl fullWidth>
+    <InputLabel>Historial Familiar de Diabetes</InputLabel>
+    <Select
+      name="DiabetesPedigreeFunction"
+      value={symptoms.DiabetesPedigreeFunction}
+      label="Historial Familiar de Diabetes"
+      onChange={handleSymptomsChange}
+    >
+      <MenuItem value={0}>No hay antecedentes</MenuItem>
+      <MenuItem value={0.5}>Un familiar con diabetes</MenuItem>
+      <MenuItem value={1}>Varios familiares con diabetes</MenuItem>
+    </Select>
+  </FormControl>
+</Grid>
         </Grid>
+{/* Sección de Enfermedad Cardíaca */}
+<Typography variant="h6" gutterBottom sx={{ mt: 4 }}>
+  Factores de Riesgo Cardiovascular
+</Typography>
 
-        {/* Sección de Enfermedad Cardíaca */}
-        <Typography variant="h6" gutterBottom sx={{ mt: 4 }}>
-          Factores de Riesgo Cardiovascular
-        </Typography>
+<Grid container spacing={2}>
 
-        <Grid container spacing={2}>
-          <Grid item xs={12} sm={6} md={4}>
-            <TextField
-              fullWidth
-              label="Presión Arterial en Reposo (mmHg)"
-              name="trestbps"
-              type="number"
-              value={symptoms.trestbps}
-              onChange={handleSymptomsChange}
-              inputProps={{ min: 0 }}
-            />
-          </Grid>
+  {/* ¿Azúcar en ayunas mayor a 120 mg/dL? */}
+  <Grid item xs={12} sm={6} md={4}>
+    <FormControl fullWidth required>
+      <InputLabel>¿Azúcar en ayunas - 120 mg/dL?</InputLabel>
+      <Select
+        name="fbs"
+        value={symptoms.fbs}
+        label="Azúcar en ayunas"
+        onChange={handleSymptomsChange}
+      >
+        <MenuItem value={1}>Sí</MenuItem>
+        <MenuItem value={0}>No</MenuItem>
+      </Select>
+    </FormControl>
+  </Grid>
 
-          <Grid item xs={12} sm={6} md={4}>
-            <TextField
-              fullWidth
-              label="Colesterol (mg/dL)"
-              name="chol"
-              type="number"
-              value={symptoms.chol}
-              onChange={handleSymptomsChange}
-              inputProps={{ min: 0 }}
-            />
-          </Grid>
+  {/* Resultado del electrocardiograma (ECG) */}
+  <Grid item xs={12} sm={6} md={4}>
+    <FormControl fullWidth required>
+      <InputLabel>Resultado del Electrocardiograma</InputLabel>
+      <Select
+        name="restecg"
+        value={symptoms.restecg}
+        label="ECG"
+        onChange={handleSymptomsChange}
+      >
+        <MenuItem value={0}>Normal</MenuItem>
+        <MenuItem value={1}>Cambios leves</MenuItem>
+        <MenuItem value={2}>Signos de sobrecarga del corazón</MenuItem>
+      </Select>
+    </FormControl>
+  </Grid>
 
-          <Grid item xs={12} sm={6} md={4}>
-            <FormControl fullWidth>
-              <InputLabel>Dolor de Pecho</InputLabel>
-              <Select
-                name="cp"
-                value={symptoms.cp}
-                label="Dolor de Pecho"
-                onChange={handleSymptomsChange}
-              >
-                <MenuItem value={0}>Ninguno</MenuItem>
-                <MenuItem value={1}>Típico</MenuItem>
-                <MenuItem value={2}>Atípico</MenuItem>
-                <MenuItem value={3}>No anginoso</MenuItem>
-                <MenuItem value={4}>Asintomático</MenuItem>
-              </Select>
-            </FormControl>
-          </Grid>
-        </Grid>
+  {/* Frecuencia cardíaca máxima alcanzada */}
+  <Grid item xs={12} sm={6} md={4}>
+    <TextField
+      fullWidth
+      label="Frecuencia Cardíaca Máxima"
+      name="thalach"
+      type="number"
+      value={symptoms.thalach}
+      onChange={handleSymptomsChange}
+      inputProps={{ min: 0 }}
+      helperText="Número máximo de latidos por minuto alcanzado"
+      required
+    />
+  </Grid>
+
+  {/* ¿Sufre angina inducida por ejercicio? */}
+  <Grid item xs={12} sm={6} md={4}>
+    <FormControl fullWidth required>
+      <InputLabel>¿Tiene dolor en el pecho con el ejercicio?</InputLabel>
+      <Select
+        name="exang"
+        value={symptoms.exang}
+        label="Angina con ejercicio"
+        onChange={handleSymptomsChange}
+      >
+        <MenuItem value={1}>Sí</MenuItem>
+        <MenuItem value={0}>No</MenuItem>
+      </Select>
+    </FormControl>
+  </Grid>
+
+  {/* Depresión del segmento ST en electrocardiograma */}
+  <Grid item xs={12} sm={6} md={4}>
+    <TextField
+      fullWidth
+      label="Depresión ST (valor numérico)"
+      name="oldpeak"
+      type="number"
+      value={symptoms.oldpeak}
+      onChange={handleSymptomsChange}
+      inputProps={{ min: 0, step: 0.1 }}
+      helperText="Cambios en el electrocardiograma durante el ejercicio"
+      required
+    />
+  </Grid>
+
+  {/* Pendiente del segmento ST en ECG */}
+  <Grid item xs={12} sm={6} md={4}>
+    <FormControl fullWidth required>
+      <InputLabel>Pendiente del Segmento ST</InputLabel>
+      <Select
+        name="slope"
+        value={symptoms.slope}
+        label="Pendiente ST"
+        onChange={handleSymptomsChange}
+      >
+        <MenuItem value={0}>Subiendo</MenuItem>
+        <MenuItem value={1}>Plano</MenuItem>
+        <MenuItem value={2}>Bajando</MenuItem>
+      </Select>
+    </FormControl>
+  </Grid>
+
+  {/* Número de vasos sanguíneos principales con obstrucción */}
+  <Grid item xs={12} sm={6} md={4}>
+    <TextField
+      fullWidth
+      label="Número de vasos principales afectados (0-3)"
+      name="ca"
+      type="number"
+      value={symptoms.ca}
+      onChange={handleSymptomsChange}
+      inputProps={{ min: 0, max: 3 }}
+      helperText="Cuántos vasos sanguíneos tienen bloqueos"
+      required
+    />
+  </Grid>
+
+  {/* Presión Arterial en Reposo */}
+  <Grid item xs={12} sm={6} md={4}>
+    <TextField
+      fullWidth
+      label="Presión Arterial en Reposo (mmHg)"
+      name="trestbps"
+      type="number"
+      value={symptoms.trestbps}
+      onChange={handleSymptomsChange}
+      inputProps={{ min: 0 }}
+    />
+  </Grid>
+
+  {/* Colesterol */}
+  <Grid item xs={12} sm={6} md={4}>
+    <TextField
+      fullWidth
+      label="Colesterol (mg/dL)"
+      name="chol"
+      type="number"
+      value={symptoms.chol}
+      onChange={handleSymptomsChange}
+      inputProps={{ min: 0 }}
+    />
+  </Grid>
+
+  {/* Dolor de Pecho */}
+  <Grid item xs={12} sm={6} md={4}>
+    <FormControl fullWidth>
+      <InputLabel>Dolor de Pecho</InputLabel>
+      <Select
+        name="cp"
+        value={symptoms.cp}
+        label="Dolor de Pecho"
+        onChange={handleSymptomsChange}
+      >
+        <MenuItem value={0}>Ninguno</MenuItem>
+        <MenuItem value={1}>Típico</MenuItem>
+        <MenuItem value={2}>Atípico</MenuItem>
+        <MenuItem value={3}>No anginoso</MenuItem>
+        <MenuItem value={4}>Asintomático</MenuItem>
+      </Select>
+    </FormControl>
+  </Grid>
+
+</Grid>
+{/* Sección de Cáncer */}
+<Typography variant="h6" gutterBottom sx={{ mt: 4 }}>
+  Factores de Riesgo para Cáncer de Mama
+</Typography>
+
+<Grid container spacing={2}>
+
+  {/* Tamaño promedio del tumor */}
+  <Grid item xs={12} sm={6} md={4}>
+    <TextField
+      label="Tamaño promedio del tumor (mm)"
+      name="radius_mean"
+      type="number"
+      value={symptoms.radius_mean}
+      onChange={handleChange}
+      fullWidth
+      inputProps={{ min: 0, step: 0.01 }}
+      required
+    />
+  </Grid>
+
+  {/* Textura promedio */}
+  <Grid item xs={12} sm={6} md={4}>
+    <TextField
+      label="Textura promedio (0-50)"
+      name="texture_mean"
+      type="number"
+      value={symptoms.texture_mean}
+      onChange={handleChange}
+      fullWidth
+      inputProps={{ min: 0, step: 0.01 }}
+      required
+    />
+  </Grid>
+
+  {/* Perímetro promedio */}
+  <Grid item xs={12} sm={6} md={4}>
+    <TextField
+      label="Perímetro promedio (mm)"
+      name="perimeter_mean"
+      type="number"
+      value={symptoms.perimeter_mean}
+      onChange={handleChange}
+      fullWidth
+      inputProps={{ min: 0, step: 0.01 }}
+      required
+    />
+  </Grid>
+
+  {/* Área promedio */}
+  <Grid item xs={12} sm={6} md={4}>
+    <TextField
+      label="Área promedio (mm²)"
+      name="area_mean"
+      type="number"
+      value={symptoms.area_mean}
+      onChange={handleChange}
+      fullWidth
+      inputProps={{ min: 0, step: 0.01 }}
+      required
+    />
+  </Grid>
+
+  {/* Suavidad promedio */}
+  <Grid item xs={12} sm={6} md={4}>
+    <TextField
+      label="Suavidad de superficie (0 a 1)"
+      name="smoothness_mean"
+      type="number"
+      value={symptoms.smoothness_mean}
+      onChange={handleChange}
+      fullWidth
+      inputProps={{ min: 0, max: 1, step: 0.001 }}
+      required
+    />
+  </Grid>
+
+  {/* Compacidad promedio */}
+  <Grid item xs={12} sm={6} md={4}>
+    <TextField
+      label="Compacidad (0 a 1)"
+      name="compactness_mean"
+      type="number"
+      value={symptoms.compactness_mean}
+      onChange={handleChange}
+      fullWidth
+      inputProps={{ min: 0, max: 1, step: 0.001 }}
+      required
+    />
+  </Grid>
+
+  {/* Concavidad promedio */}
+  <Grid item xs={12} sm={6} md={4}>
+    <TextField
+      label="Concavidad (0 a 1)"
+      name="concavity_mean"
+      type="number"
+      value={symptoms.concavity_mean}
+      onChange={handleChange}
+      fullWidth
+      inputProps={{ min: 0, max: 1, step: 0.001 }}
+      required
+    />
+  </Grid>
+
+  {/* Puntos cóncavos promedio */}
+  <Grid item xs={12} sm={6} md={4}>
+    <TextField
+      label="Puntos cóncavos promedio (0 a 1)"
+      name="concave_points_mean"
+      type="number"
+      value={symptoms.concave_points_mean}
+      onChange={handleChange}
+      fullWidth
+      inputProps={{ min: 0, max: 1, step: 0.001 }}
+      required
+    />
+  </Grid>
+
+  {/* Simetría promedio */}
+  <Grid item xs={12} sm={6} md={4}>
+    <TextField
+      label="Simetría promedio (0 a 1)"
+      name="symmetry_mean"
+      type="number"
+      value={symptoms.symmetry_mean}
+      onChange={handleChange}
+      fullWidth
+      inputProps={{ min: 0, max: 1, step: 0.001 }}
+      required
+    />
+  </Grid>
+
+  {/* Complejidad del borde (fractal dimension) */}
+  <Grid item xs={12} sm={6} md={4}>
+    <TextField
+      label="Complejidad del borde (0 a 1)"
+      name="fractal_dimension_mean"
+      type="number"
+      value={symptoms.fractal_dimension_mean}
+      onChange={handleChange}
+      fullWidth
+      inputProps={{ min: 0, max: 1, step: 0.001 }}
+      required
+    />
+  </Grid>
+
+
+
+      </Grid>
 
         <Box sx={{ mt: 4, display: "flex", justifyContent: "center" }}>
           <Button
@@ -408,9 +767,9 @@ const DiseaseForm = () => {
                 <Typography variant="body1">
                   Probabilidad:{" "}
                   <strong>
-                    {predictions.cancer?.probability
-                      ? `${predictions.cancer.probability.toFixed(2)}%`
-                      : "No disponible"}
+                    {Number.isFinite(predictions.cancer?.probability)
+                        ? `${predictions.cancer.probability.toFixed(2)}%`
+                        : "No disponible"}
                   </strong>
                 </Typography>
               </Paper>

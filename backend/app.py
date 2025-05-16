@@ -30,6 +30,7 @@ def predict():
         return _build_cors_preflight_response()
     
     data = request.json
+    print("Datos recibidos del frontend:", data)  # <-- Aquí imprimes los datos para verlos en consola
     symptoms = data.get('symptoms', {})
     
     try:
@@ -55,16 +56,36 @@ def generate_pdf():
         buffer = BytesIO()
         pdf = canvas.Canvas(buffer, pagesize=letter)
         
-        # Configurar el PDF (tu contenido actual)
         pdf.setTitle("Diagnóstico Médico")
         pdf.setFont("Helvetica-Bold", 16)
         pdf.drawString(100, 750, "Reporte de Diagnóstico Médico")
         
-        # ... (resto de tu código de generación PDF)
+        # Datos del usuario
+        pdf.setFont("Helvetica", 12)
+        y = 720
+        pdf.drawString(100, y, f"Nombre: {user_info.get('name', 'N/A')}")
+        y -= 20
+        pdf.drawString(100, y, f"Edad: {user_info.get('age', 'N/A')}")
+        y -= 20
+        pdf.drawString(100, y, f"Género: {user_info.get('gender', 'N/A')}")
+        y -= 20
+        pdf.drawString(100, y, f"Correo electrónico: {user_info.get('email', 'N/A')}")
         
+        # Resultados de predicción
+        y -= 40
+        pdf.setFont("Helvetica-Bold", 14)
+        pdf.drawString(100, y, "Resultados del Diagnóstico:")
+        y -= 20
+        pdf.setFont("Helvetica", 12)
+        for enfermedad, resultado in predictions.items():
+            texto = f"{enfermedad.capitalize().replace('_', ' ')}: {'Positivo' if resultado == 1 else 'Negativo'}"
+            pdf.drawString(100, y, texto)
+            y -= 20
+        
+        # Finaliza y retorna
         pdf.save()
         buffer.seek(0)
-        
+
         response = send_file(
             buffer,
             as_attachment=True,
@@ -72,6 +93,7 @@ def generate_pdf():
             mimetype='application/pdf'
         )
         return _corsify_actual_response(response)
+
     except Exception as e:
         return _corsify_actual_response(jsonify({'error': str(e)}), 500)
 
