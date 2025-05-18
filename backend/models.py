@@ -7,8 +7,10 @@ import joblib
 import os
 import traceback
 import matplotlib.pyplot as plt
+from io import BytesIO
 
 class DiseasePredictor:
+    
     def __init__(self):
         self.scalers = {'diabetes': None, 'cancer': None, 'heart': None}
         self.imputers = {'diabetes': None, 'cancer': None, 'heart': None}
@@ -66,33 +68,18 @@ class DiseasePredictor:
     
     def _load_heart_data(self):
         data = pd.read_csv("heart.csv")
-        X = data.drop('target', axis=1)
-        y = data['target']
+        X = data.drop('outcome', axis=1)  # corregido 'outocome' -> 'outcome'
+        y = data['outcome']
+        print(data['outcome'].value_counts())
         return X, y
 
     def _prepare_input(self, symptoms: dict, disease_type: str, user_info: dict | None = None):
-        """
-        Convierte los datos recibidos en la lista de *features* que espera el modelo.
-
-        Parameters
-        ----------
-        symptoms    : dict  Datos enviados explícitamente por el frontend
-        disease_type: str   'diabetes' | 'cancer' | 'heart'
-        user_info   : dict  Datos generales del paciente (p. ej. sexo, edad)
-
-        Returns
-        -------
-        list[float]  Orden exacto de características para alimentar al modelo.
-        """
-
         # Mapeos personalizados por si los nombres no coinciden directamente
         field_aliases = {
-            # cancer
             "smoothness_mean": "surfaceSmoothness",
             "fractal_dimension_mean": "borderComplexity",
             "concavity_mean": "hasConcavity",
-            # user info
-            "sex": "gender",  # viene como 'gender'
+            "sex": "sex",  # viene como 'gender'
             "age": "age"
         }
 
@@ -108,66 +95,44 @@ class DiseasePredictor:
             ],
             "heart": [
                 "age", "sex", "cp", "trestbps", "chol", "fbs", "restecg",
-                "thalach", "exang", "oldpeak", "slope", "ca"
+                "thalach", "exang", "oldpeak", "slope", "ca","thal"
             ]
         }
-
-        def _parse_sex(value):
-            if value is None:
-                return 0.0
-            if isinstance(value, (int, float)):
-                return float(value)
-            v = str(value).strip().lower()
-            if v in {"1", "male", "m", "masculino", "hombre"}:
-                return 1.0
-            if v in {"0", "female", "f", "femenino", "mujer"}:
-                return 0.0
-            try:
-                return float(v)
-            except ValueError:
-                return 0.0
-
+        
         input_list = []
 
         for f in features[disease_type]:
             val = None
 
-            # 1) Buscar directamente en symptoms
             if f in symptoms:
                 val = symptoms[f]
-            # 2) Buscar usando alias si existe
             elif f in field_aliases and field_aliases[f] in symptoms:
                 val = symptoms[field_aliases[f]]
-            # 3) Buscar en user_info si no se encontró
             elif user_info:
-                # Por defecto busca por el mismo nombre, o por alias si existe
                 val = user_info.get(field_aliases.get(f, f), None)
 
-            # 4) Normalizar
             try:
                 if f == "sex":
-                    val = _parse_sex(val)
+                    val = int(float(val))
+                elif f == "age":
+                    val = int(float(val))
                 else:
-                    val = float(val)
+                    val = val
             except (TypeError, ValueError):
-                val = 0.0
+                val = 0
 
             input_list.append(val)
 
         return input_list
 
 
-    def _predict(self, disease_type, symptoms, threshold):
+    def _predict(self, disease_type, symptoms, threshold, user_info=None):
         try:
             if not all([self.models[disease_type], self.scalers[disease_type], self.imputers[disease_type]]):
                 raise ValueError(f"Componentes para {disease_type} no están inicializados")
             
-            input_data = self._prepare_input(symptoms, disease_type)
-            print(f"Input data for {disease_type}: {input_data}")
-
-            # El imputer espera el mismo número de features con el que se entrenó
-            # Si no coincide, no se puede usar el imputer directamente
-            # Aquí chequeamos para cáncer que el número sea correcto, si no, se rellena con ceros a la derecha para evitar error
+            input_data = self._prepare_input(symptoms, disease_type, user_info)
+            
             n_expected = self.imputers[disease_type].statistics_.shape[0]
             if len(input_data) < n_expected:
                 input_data += [0] * (n_expected - len(input_data))
@@ -179,7 +144,7 @@ class DiseasePredictor:
             
             proba = self.models[disease_type].predict_proba(input_data_scaled)[0][1] * 100
             proba = round(proba, 2)
-            
+
             if disease_type == 'diabetes':
                 result = 'Positivo' if proba > threshold else 'Negativo'
             elif disease_type == 'cancer':
@@ -190,6 +155,7 @@ class DiseasePredictor:
                 result = 'Posible Enfermedad' if proba > threshold else 'Bajo Riesgo'
             
             return {'result': result, 'probability': proba}
+        
         except Exception as e:
             print(f"Error en predicción {disease_type}: {str(e)}")
             traceback.print_exc()
@@ -201,38 +167,57 @@ class DiseasePredictor:
     def predict_cancer(self, symptoms):
         return self._predict('cancer', symptoms, 60)
     
-    def predict_heart_disease(self, symptoms):
-        return self._predict('heart', symptoms, 50)
-
-    def simulate_week(predictor, base_symptoms, changes_per_day, condition='diabetes'):
+    def predict_heart_disease(self, symptoms, user_info):
+        return self._predict('heart', symptoms, 50, user_info=user_info)
+    
+    @staticmethod
+    def simulate_week(predictor, base_symptoms, changes_per_day, condition='diabetes', user_info=None):
         days = list(range(1, 8))  # 7 días
         probabilities = []
 
         current_symptoms = base_symptoms.copy()
 
         for day in days:
-            result = predictor._predict(condition, current_symptoms, 50)
+            result = predictor._predict(condition, current_symptoms, 50, user_info=user_info)
             prob = result['probability'] if isinstance(result['probability'], (float, int)) else 0
             probabilities.append(prob)
 
-            # Simular cambio diario
+            # Simular cambio diario (los valores pueden ser positivos o negativos según recuperación)
             for key, change in changes_per_day.items():
                 if key in current_symptoms:
-                    current_symptoms[key] += change  # disminuir o aumentar el síntoma
+                    current_symptoms[key] = int(current_symptoms[key])
+                    current_symptoms[key] += change
+
 
         return days, probabilities
-    # Simular con y sin recomendaciones
-    days, prob_with_changes = simulate_week(predictor, base_symptoms, improvements, 'diabetes')
-    _, prob_without_changes = simulate_week(predictor, base_symptoms, worsening, 'diabetes')
 
-    # Graficar
-    plt.figure(figsize=(10, 5))
-    plt.plot(days, prob_with_changes, label='Con recomendaciones', marker='o', color='green')
-    plt.plot(days, prob_without_changes, label='Sin recomendaciones', marker='x', color='red')
-    plt.title('Probabilidad de Diabetes en una Semana')
-    plt.xlabel('Día')
-    plt.ylabel('Probabilidad (%)')
-    plt.legend()
-    plt.grid(True)
-    plt.tight_layout()
-    plt.show()
+    def generate_recovery_plot(self, base_symptoms_diabetes, changes_diabetes,
+                             base_symptoms_cancer, changes_cancer,
+                             base_symptoms_heart, changes_heart,
+                             user_info_heart=None):
+        # Simular semana para cada enfermedad
+        days_diabetes, probs_diabetes = self.simulate_week(self, base_symptoms_diabetes, changes_diabetes, 'diabetes')
+        days_cancer, probs_cancer = self.simulate_week(self, base_symptoms_cancer, changes_cancer, 'cancer')
+        days_heart, probs_heart = self.simulate_week(self, base_symptoms_heart, changes_heart, 'heart', user_info=user_info_heart)
+
+        # Graficar
+        plt.figure(figsize=(10,6))
+        plt.plot(days_diabetes, probs_diabetes, marker='o', label='Diabetes')
+        plt.plot(days_cancer, probs_cancer, marker='o', label='Cáncer')
+        plt.plot(days_heart, probs_heart, marker='o', label='Enfermedad Cardíaca')
+
+        plt.title('Evolución Semanal de Probabilidades de Enfermedades')
+        plt.xlabel('Día')
+        plt.ylabel('Probabilidad (%)')
+        plt.xticks(days_diabetes)
+        plt.ylim(0, 100)
+        plt.legend()
+        plt.grid(True)
+        plt.tight_layout()
+
+        # Guardar imagen en buffer
+        buf = BytesIO()
+        plt.savefig(buf, format='png')
+        plt.close()
+        buf.seek(0)
+        return buf

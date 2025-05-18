@@ -1,5 +1,6 @@
 import React, { useState,useEffect} from "react";
-
+import DiseaseChart from './DiseaseChart';
+import RecoveryChart from './RecoveryChart'; 
 import {
   TextField,
   Button,
@@ -19,14 +20,17 @@ import {
 import axios from "axios";
 import DownloadIcon from "@mui/icons-material/Download";
 import { saveAs } from "file-saver";
+import ReactApexChart from "react-apexcharts";
 
 const DiseaseForm = () => {
+  const [imgUrl, setImgUrl] = useState(null);
+
   const [userInfo, setUserInfo] = useState({
     name: "",
-    age: "",
-    gender: "",
+    sex: 0,
     email: "",
   });
+const [showChart, setShowChart] = useState(false);
 
   // Todos los campos requeridos por los modelos
  const [symptoms, setSymptoms] = useState({
@@ -42,17 +46,16 @@ const DiseaseForm = () => {
   DiabetesPedigreeFunction: 0,
 
   // Cáncer de mama (según datos previos)
-  tumorSize: 0,
-  tumorTexture: '',
-  tumorPerimeter: 0,
-  tumorArea: 0,
-  surfaceSmoothness: 0,
-  compactness: 0,
-  hasConcavity: '',
-  concavePoints: 0,
-  symmetry: 0,
-  borderComplexity: 0,
-
+  radius_mean: 0,
+  texture_mean: 0,
+  perimeter_mean: 0,
+  area_mean: 0,
+  smoothness_mean: 0,
+  compactness_mean: 0,
+  concavity_mean: 0,
+  concave_points_mean: 0,
+  symmetry_mean: 0,
+  fractal_dimension_mean: 0,
   // Enfermedad Cardiaca
   fbs: 0,
   restecg: 0,
@@ -64,6 +67,7 @@ const DiseaseForm = () => {
   trestbps: 0,
   chol: 0,
   cp: 0,
+  thal:0,
 });
 
 
@@ -96,7 +100,34 @@ const DiseaseForm = () => {
       [name]: value,
     });
   };
+ 
 
+  const enviarFormulario = async () => {
+    const response = await fetch('http://localhost:5000/predict', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        symptoms: { /* tus datos */ },
+        userInfo: { /* tu info */ }
+      })
+    });
+
+    const data = await response.json();
+    setPredictions(data); // contiene: { diabetes: 0.76, cancer: 0.43, heart_disease: 0.67 }
+  };
+function actualizarGrafico(symptoms, userInfo) {
+  fetch('http://localhost:5000/recovery_plot', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ symptoms, userInfo }),
+  })
+  .then(res => res.blob())
+  .then(blob => {
+    const url = URL.createObjectURL(blob);
+    setImgUrl(url);  // Guarda la URL en estado React
+  })
+  .catch(err => console.error('Error al cargar gráfico:', err));
+}
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
@@ -107,7 +138,7 @@ const DiseaseForm = () => {
         symptoms,
         userInfo,
       });
-
+      actualizarGrafico(symptoms, userInfo);
       if (response.data.error) {
         throw new Error(response.data.error);
       }
@@ -209,15 +240,14 @@ useEffect(() => {
             <FormControl fullWidth>
               <InputLabel>Género</InputLabel>
               <Select
-                name="gender"
+                name="sex"
                 value={userInfo.gender}
                 label="Género"
                 onChange={handleUserInfoChange}
                 required
               >
-                <MenuItem value="male">Masculino</MenuItem>
-                <MenuItem value="female">Femenino</MenuItem>
-                <MenuItem value="other">Otro</MenuItem>
+                  <MenuItem value={1}>Masculino</MenuItem>
+  <MenuItem value={0}>Femenino</MenuItem>
               </Select>
             </FormControl>
           </Grid>
@@ -470,9 +500,9 @@ useEffect(() => {
         label="Pendiente ST"
         onChange={handleSymptomsChange}
       >
-        <MenuItem value={0}>Subiendo</MenuItem>
-        <MenuItem value={1}>Plano</MenuItem>
-        <MenuItem value={2}>Bajando</MenuItem>
+        <MenuItem value={0}>Pendiente Descendente</MenuItem>
+        <MenuItem value={1}>Pendiente Horizontal</MenuItem>
+        <MenuItem value={2}>Pendiente Ascendente o Normal</MenuItem>
       </Select>
     </FormControl>
   </Grid>
@@ -527,16 +557,30 @@ useEffect(() => {
         value={symptoms.cp}
         label="Dolor de Pecho"
         onChange={handleSymptomsChange}
-      >
-        <MenuItem value={0}>Ninguno</MenuItem>
-        <MenuItem value={1}>Típico</MenuItem>
-        <MenuItem value={2}>Atípico</MenuItem>
-        <MenuItem value={3}>No anginoso</MenuItem>
-        <MenuItem value={4}>Asintomático</MenuItem>
+      >  
+      <MenuItem value={0}>Asintomático</MenuItem>
+      <MenuItem value={1}>No anginoso</MenuItem>
+      <MenuItem value={2}>Atípico</MenuItem>
+        <MenuItem value={3}>Típico</MenuItem>
+       
       </Select>
     </FormControl>
   </Grid>
-
+<Grid item xs={12} sm={6} md={4}>
+    <FormControl fullWidth>
+      <InputLabel>Resultados de las pruebas de estrés con talio</InputLabel>
+      <Select
+        name="cp"
+        value={symptoms.thal}
+        label="Resultados de las pruebas de estrés con talio"
+        onChange={handleSymptomsChange}
+      >
+        <MenuItem value={3}>Anormal (Infarto de Miocardio)</MenuItem>
+        <MenuItem value={2}>Anormal (Isquemia Transitoria)</MenuItem>
+        <MenuItem value={1}>Normal</MenuItem>
+      </Select>
+    </FormControl>
+  </Grid>
 </Grid>
 {/* Sección de Cáncer */}
 <Typography variant="h6" gutterBottom sx={{ mt: 4 }}>
@@ -695,10 +739,12 @@ useEffect(() => {
             variant="contained"
             size="large"
             disabled={loading}
+            onClick={() => setShowChart(true)}
             sx={{ px: 5, py: 1.5 }}
           >
             {loading ? "Analizando..." : "Evaluar Riesgos"}
           </Button>
+          
         </Box>
       </form>
 
@@ -789,6 +835,18 @@ useEffect(() => {
           </Box>
         </Box>
       )}
+<div>
+{showChart && (
+  <div>
+    <h2>Gráfico de recuperación</h2>
+    <RecoveryChart symptoms={symptoms} userInfo={userInfo} />
+    {predictions && <DiseaseChart predictions={predictions} />}
+  </div>
+)}
+
+
+    </div>
+
     </Paper>
   );
 };
