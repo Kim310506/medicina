@@ -10,6 +10,7 @@ import random
 import copy
 from datetime import datetime, timedelta
 import numpy as np
+import os
 import matplotlib
 matplotlib.use('Agg')  # Desactiva GUI para evitar errores con Flask
 
@@ -251,5 +252,6 @@ def _corsify_actual_response(response):
     return response
 
 
-if __name__ == '__main__':
-    app.run(debug=True, port=5000)
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 5000))
+    app.run(debug=False, host="0.0.0.0", port=port)
