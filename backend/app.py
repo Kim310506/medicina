@@ -20,22 +20,22 @@ app = Flask(__name__)
 # Configuración COMPLETA de CORS
 CORS(app, resources={
     r"/predict": {
-        "origins": ["http://localhost:5173", "http://127.0.0.1:5173"],
+        "origins": ["http://localhost:5173", "http://127.0.0.1:5173", "https://dapper-stroopwafel-e3e728.netlify.app"],
         "methods": ["POST"],
         "allow_headers": ["Content-Type"]
     },
     r"/generate-pdf": {
-        "origins": ["http://localhost:5173", "http://127.0.0.1:5173"],
+        "origins": ["http://localhost:5173", "http://127.0.0.1:5173", "https://dapper-stroopwafel-e3e728.netlify.app"],
         "methods": ["POST"],
         "allow_headers": ["Content-Type"]
     },
     r"/recovery_plot": {
-        "origins": ["http://localhost:5173", "http://127.0.0.1:5173"],
+        "origins": ["http://localhost:5173", "http://127.0.0.1:5173", "https://dapper-stroopwafel-e3e728.netlify.app"],
         "methods": ["POST"],
         "allow_headers": ["Content-Type"]
     },
     r"/disease_prediction_plot": {
-        "origins": ["http://localhost:5173", "http://127.0.0.1:5173"],
+        "origins": ["http://localhost:5173", "http://127.0.0.1:5173", "https://dapper-stroopwafel-e3e728.netlify.app"],
         "methods": ["POST"],
         "allow_headers": ["Content-Type"]
     },
