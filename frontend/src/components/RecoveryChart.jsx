@@ -5,7 +5,7 @@ function RecoveryChart({ symptoms, userInfo }) {
   const [chartData, setChartData] = useState(null);
 
   useEffect(() => {
-    axios.post('http://localhost:5000/recovery_plot', {
+    axios.post('https://medicina-v7gn.onrender.com/recovery_plot', {
       symptoms,
       userInfo
     }).then(response => {

@@ -7,7 +7,7 @@ const DiseaseChart = ({ predictions }) => {
 
   useEffect(() => {
     if (predictions) {
-      axios.post('http://localhost:5000/disease_prediction_plot', { predictions })
+      axios.post('https://medicina-v7gn.onrender.com/disease_prediction_plot', { predictions })
         .then(res => setChartData(res.data))
         .catch(err => console.error('Error al obtener datos:', err));
     }

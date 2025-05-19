@@ -103,7 +103,7 @@ const [showChart, setShowChart] = useState(false);
  
 
   const enviarFormulario = async () => {
-    const response = await fetch('http://localhost:5000/predict', {
+    const response = await fetch('https://medicina-v7gn.onrender.com/predict', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -116,7 +116,7 @@ const [showChart, setShowChart] = useState(false);
     setPredictions(data); // contiene: { diabetes: 0.76, cancer: 0.43, heart_disease: 0.67 }
   };
 function actualizarGrafico(symptoms, userInfo) {
-  fetch('http://localhost:5000/recovery_plot', {
+  fetch('https://medicina-v7gn.onrender.com/recovery_plot', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ symptoms, userInfo }),
@@ -134,7 +134,7 @@ function actualizarGrafico(symptoms, userInfo) {
     setError(null);
 
     try {
-      const response = await axios.post("http://localhost:5000/predict", {
+      const response = await axios.post("https://medicina-v7gn.onrender.com/predict", {
         symptoms,
         userInfo,
       });
@@ -165,7 +165,7 @@ useEffect(() => {
   const handleDownloadPDF = async () => {
     try {
       const response = await axios.post(
-        'http://localhost:5000/generate-pdf', 
+        'https://medicina-v7gn.onrender.com/generate-pdf', 
         {
           predictions,
           user_info: userInfo  // Asegúrate que coincide con el nombre en Flask
