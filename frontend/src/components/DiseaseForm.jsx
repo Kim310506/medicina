@@ -4,6 +4,10 @@ import RecoveryChart from './RecoveryChart';
 import {
   TextField,
   Button,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
   Box,
   Typography,
   Paper,
@@ -24,13 +28,16 @@ import ReactApexChart from "react-apexcharts";
 
 const DiseaseForm = () => {
   const [imgUrl, setImgUrl] = useState(null);
+  const [openModal, setOpenModal] = useState(null); // 'diabetes' | 'heart' | 'cancer' | null
+
+  const abrirModal = (tipo) => setOpenModal(tipo);
+  const cerrarModal = () => setOpenModal(null);
 
   const [userInfo, setUserInfo] = useState({
     name: "",
     sex: 0,
     email: "",
   });
-const [showChart, setShowChart] = useState(false);
 
   // Todos los campos requeridos por los modelos
  const [symptoms, setSymptoms] = useState({
@@ -134,7 +141,7 @@ function actualizarGrafico(symptoms, userInfo) {
     setError(null);
 
     try {
-      const response = await axios.post("https://medicina-v7gn.onrender.com/predict", {
+      const response = await axios.post("http://127.0.0.1:5000/predict", {
         symptoms,
         userInfo,
       });
@@ -237,20 +244,21 @@ useEffect(() => {
             />
           </Grid>
           <Grid item xs={12} sm={6}>
-            <FormControl fullWidth>
-              <InputLabel>Género</InputLabel>
-              <Select
-                name="sex"
-                value={userInfo.gender}
-                label="Género"
-                onChange={handleUserInfoChange}
-                required
-              >
-                  <MenuItem value={1}>Masculino</MenuItem>
-  <MenuItem value={0}>Femenino</MenuItem>
-              </Select>
-            </FormControl>
-          </Grid>
+  <FormControl fullWidth sx={{ minWidth: 250 }}>
+    <InputLabel>Género</InputLabel>
+    <Select
+      name="sex"
+      value={userInfo.gender}
+      label="Género"
+      onChange={handleUserInfoChange}
+      required
+    >
+      <MenuItem value={1}>Masculino</MenuItem>
+      <MenuItem value={0}>Femenino</MenuItem>
+    </Select>
+  </FormControl>
+</Grid>
+
           <Grid item xs={12} sm={6}>
             <TextField
               fullWidth
@@ -309,8 +317,8 @@ useEffect(() => {
             />
           </Grid>
 <Grid item xs={12} sm={6} md={4}>
-  <Typography gutterBottom>Peso (kg)</Typography>
   <TextField
+  label="Peso (kg)"
     fullWidth
     value={symptoms.peso}
     onChange={handleSymptomsChange}
@@ -321,8 +329,8 @@ useEffect(() => {
 </Grid>
 
 <Grid item xs={12} sm={6} md={4}>
-  <Typography gutterBottom>Estatura (m)</Typography>
   <TextField
+  label="Estatura (m)"
     fullWidth
     value={symptoms.estatura}
     onChange={handleSymptomsChange}
@@ -734,18 +742,17 @@ useEffect(() => {
       </Grid>
 
         <Box sx={{ mt: 4, display: "flex", justifyContent: "center" }}>
-          <Button
-            type="submit"
-            variant="contained"
-            size="large"
-            disabled={loading}
-            onClick={() => setShowChart(true)}
-            sx={{ px: 5, py: 1.5 }}
-          >
-            {loading ? "Analizando..." : "Evaluar Riesgos"}
-          </Button>
-          
-        </Box>
+        <Button
+  type="submit"
+  variant="contained"
+  size="large"
+  disabled={loading}
+  sx={{ px: 5, py: 1.5 }}
+>
+  {loading ? "Analizando..." : "Evaluar Riesgos"}
+</Button>
+
+      </Box>
       </form>
 
       {predictions && (
@@ -755,69 +762,45 @@ useEffect(() => {
           </Typography>
 
           <Grid container spacing={3}>
+            {/* Diabetes */}
             <Grid item xs={12} md={4}>
               <Paper elevation={2} sx={{ p: 2, height: "100%" }}>
                 <Typography variant="h6" color="primary" gutterBottom>
                   Diabetes
                 </Typography>
-                <Typography variant="body1">
-                  Resultado:{" "}
-                  <strong>
-                    {predictions.diabetes?.result || "No disponible"}
-                  </strong>
-                </Typography>
-                <Typography variant="body1">
-                  Probabilidad:{" "}
-                  <strong>
-                    {predictions.diabetes?.probability
-                      ? `${predictions.diabetes.probability.toFixed(2)}%`
-                      : "No disponible"}
-                  </strong>
-                </Typography>
+                <Typography>Resultado: <strong>{predictions.diabetes?.result || "0.00%"}</strong></Typography>
+                <Typography>Probabilidad: <strong>{predictions.diabetes?.probability?.toFixed(2) || "0.00"}%</strong></Typography>
+                {predictions.diabetes?.result === "Positivo" && (
+                  <Button onClick={() => abrirModal("diabetes")} sx={{ mt: 2 }}>Recomendaciones</Button>
+                )}
               </Paper>
             </Grid>
 
+             {/* Cardiopatía */}
             <Grid item xs={12} md={4}>
               <Paper elevation={2} sx={{ p: 2, height: "100%" }}>
                 <Typography variant="h6" color="primary" gutterBottom>
                   Enfermedad Cardiovascular
                 </Typography>
-                <Typography variant="body1">
-                  Resultado:{" "}
-                  <strong>
-                    {predictions.heart_disease?.result || "No disponible"}
-                  </strong>
-                </Typography>
-                <Typography variant="body1">
-                  Probabilidad:{" "}
-                  <strong>
-                    {predictions.heart_disease?.probability
-                      ? `${predictions.heart_disease.probability.toFixed(2)}%`
-                      : "No disponible"}
-                  </strong>
-                </Typography>
+                <Typography>Resultado: <strong>{predictions.heart_disease?.result || "0.00%"}</strong></Typography>
+                <Typography>Probabilidad: <strong>{predictions.heart_disease?.probability?.toFixed(2) || "0.00"}%</strong></Typography>
+                {predictions.heart_disease?.result === "Riesgo Alto" && (
+                  <Button onClick={() => abrirModal("heart")} sx={{ mt: 2 }}>Recomendaciones</Button>
+                )}
               </Paper>
             </Grid>
 
+             {/* Cáncer */}
             <Grid item xs={12} md={4}>
               <Paper elevation={2} sx={{ p: 2, height: "100%" }}>
                 <Typography variant="h6" color="primary" gutterBottom>
                   Cáncer
                 </Typography>
-                <Typography variant="body1">
-                  Resultado:{" "}
-                  <strong>
-                    {predictions.cancer?.result || "No disponible"}
-                  </strong>
-                </Typography>
-                <Typography variant="body1">
-                  Probabilidad:{" "}
-                  <strong>
-                    {Number.isFinite(predictions.cancer?.probability)
-                        ? `${predictions.cancer.probability.toFixed(2)}%`
-                        : "No disponible"}
-                  </strong>
-                </Typography>
+                <Typography>Resultado: <strong>{predictions.cancer?.result || "0.00%"}</strong></Typography>
+                <Typography>Probabilidad: <strong>{Number.isFinite(predictions.cancer?.probability) ? predictions.cancer.probability.toFixed(2) : "0.00"}%</strong></Typography>
+                {predictions.cancer?.result === "Riesgo Alto" && (
+                  <Button onClick={() => abrirModal("cancer")} sx={{ mt: 2 }}>Recomendaciones</Button>
+                )}
               </Paper>
             </Grid>
           </Grid>
@@ -835,17 +818,28 @@ useEffect(() => {
           </Box>
         </Box>
       )}
-<div>
-{showChart && (
+      {/* Modal de recomendaciones */}
+      <Dialog open={Boolean(openModal)} onClose={cerrarModal} fullWidth maxWidth="md">
+        <DialogTitle>
+          {openModal === "diabetes" && "🩺 Recomendaciones si tienes riesgo de diabetes"}
+          {openModal === "heart" && "❤️ Recomendaciones si tienes Riesgo Alto de Cardiopatía"}
+          {openModal === "cancer" && "🎗️ Recomendaciones si tienes Riesgo Alto de Cáncer de Mama"}
+        </DialogTitle>
+        <DialogContent dividers sx={{ whiteSpace: "pre-wrap" }}>
+          {openModal === "diabetes" && `1. Consulta a un médico especialista\nAcude a un endocrinólogo o médico general para confirmar el diagnóstico con exámenes clínicos (como la glucosa en ayunas, hemoglobina A1c, curva de tolerancia a la glucosa, etc.).\n\n2. Mejora tu alimentación\nReduce el consumo de azúcares refinados, controla las porciones de carbohidratos, come más verduras, frutas, legumbres y grasas saludables.\n\n3. Haz ejercicio físico regularmente\nAl menos 30 min/día, 5 veces/semana. Ayuda a reducir la glucosa y mejora la sensibilidad a la insulina.\n\n4. Mantén un peso saludable\nBajar entre un 5-10% del peso puede reducir significativamente el riesgo.\n\n5. Evita hábitos perjudiciales\nNo fumes, modera el alcohol.\n\n6. Monitorea tu salud\nControles regulares de glucosa, presión y colesterol.`}
+          {openModal === "heart" && `1. Consulta urgente con un cardiólogo\nHazte estudios como electrocardiograma, ecocardiograma, análisis de sangre.\n\n2. Controla tu presión arterial\nReduce sal, mide presión, toma medicamentos si es necesario.\n\n3. Cuida tu alimentación\nMás frutas, menos grasas trans, embutidos y comida rápida.\n\n4. Haz ejercicio físico moderado\n30 min diarios de caminata, bicicleta, etc.\n\n5. Controla colesterol y glucosa\nHazte exámenes de sangre.\n\n6. Evita hábitos dañinos\nNo fumes, reduce el estrés, alcohol con moderación.\n\n7. Mantén peso adecuado\nBajar de peso reduce riesgos.`}
+          {openModal === "cancer" && `1. Consulta con un oncólogo o mastólogo\nPodría indicarte mamografía, ecografía o resonancia según edad y antecedentes.\n\n2. Autoexploración mensual\nHazla una vez al mes, busca cambios o bultos.\n\n3. Conoce tus antecedentes familiares\nEvalúa si necesitas test genético.\n\n4. Estilo de vida saludable\nEjercicio, buena dieta, no fumar, poco alcohol.\n\n5. Evita terapias hormonales sin control médico\nPueden aumentar el riesgo.\n\n6. Controles médicos anuales\nDetectar a tiempo mejora el pronóstico.`}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={cerrarModal}>Cerrar</Button>
+        </DialogActions>
+      </Dialog>
   <div>
     <h2>Gráfico de recuperación</h2>
     <RecoveryChart symptoms={symptoms} userInfo={userInfo} />
     {predictions && <DiseaseChart predictions={predictions} />}
   </div>
-)}
 
-
-    </div>
 
     </Paper>
   );

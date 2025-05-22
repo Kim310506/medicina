@@ -11,6 +11,7 @@ import copy
 from datetime import datetime, timedelta
 import numpy as np
 import os
+import json
 import matplotlib
 matplotlib.use('Agg')  # Desactiva GUI para evitar errores con Flask
 
@@ -163,66 +164,168 @@ def recovery_plot():
     return jsonify(response)
 @app.route('/generate-pdf', methods=['POST', 'OPTIONS'])
 def generate_pdf():
-    
-
     if request.method == 'OPTIONS':
         return _build_cors_preflight_response()
-    
+
     data = request.json
     predictions = data.get('predictions', {})
     user_info = data.get('user_info', {})
-    predicciones_semanales = generar_predicciones_semanales(predictor, predictions.get('symptoms', {}), user_info)
-    for fecha, p in predicciones_semanales.items():
-        print(fecha, p['risk_probability'])
 
     try:
         buffer = BytesIO()
         pdf = canvas.Canvas(buffer, pagesize=letter)
         
-        pdf.setTitle("Diagnóstico Médico")
-        pdf.setFont("Helvetica-Bold", 16)
-        pdf.drawString(100, 750, "Reporte de Diagnóstico Médico")
+        # Configuración inicial
+        width, height = letter
+        margin = 50
+        content_width = width - 2 * margin
         
-        # Datos del usuario
-        pdf.setFont("Helvetica", 12)
-        y = 720
-        pdf.drawString(100, y, f"Nombre: {user_info.get('name', 'N/A')}")
-        y -= 20
-        pdf.drawString(100, y, f"Edad: {user_info.get('age', 'N/A')}")
-        y -= 20
-        gender_code = user_info.get('sex', None)
-        if gender_code == 1:
-            gender_text = "Masculino"
-        elif gender_code == 0:
-            gender_text = "Femenino"
-        else:
-            gender_text = "N/A"
-
-        pdf.drawString(100, y, f"Género: {gender_text}")
-        y -= 20
-        pdf.drawString(100, y, f"Correo electrónico: {user_info.get('email', 'N/A')}")
+        # --- Encabezado simplificado ---
+        pdf.setFillColorRGB(0, 0.4, 0.6)  # Azul profesional
+        pdf.setFont("Helvetica-Bold", 24)
+        pdf.drawString(margin, height - margin - 50, "HealthPredict Pro")
         
-        # Resultados de predicción
-        y -= 40
+        # Línea decorativa
+        pdf.setStrokeColorRGB(0.8, 0.8, 0.8)
+        pdf.line(margin, height - margin - 70, width - margin, height - margin - 70)
+        
+        # Título del reporte
+        pdf.setFillColorRGB(0.2, 0.2, 0.2)
+        pdf.setFont("Helvetica-Bold", 18)
+        pdf.drawCentredString(width/2, height - margin - 100, "Reporte de Diagnóstico Médico")
+        
+        # --- Información del Paciente ---
+        pdf.setFillColorRGB(0.3, 0.3, 0.3)
         pdf.setFont("Helvetica-Bold", 14)
-        pdf.drawString(100, y, "Resultados del Diagnóstico:")
-        y -= 20
+        pdf.drawString(margin, height - margin - 130, "INFORMACIÓN DEL PACIENTE")
+        
+        # Cuadro de información ajustado
+        box_height = 120
+        pdf.setStrokeColorRGB(0.8, 0.8, 0.8)
+        pdf.setFillColorRGB(0.95, 0.95, 0.95)
+        pdf.rect(margin, height - margin - 250, content_width, box_height, fill=1, stroke=1)
+        
+        pdf.setFillColorRGB(0, 0, 0)
         pdf.setFont("Helvetica", 12)
-        for enfermedad, resultado in predictions.items():
-            texto = f"{enfermedad.capitalize().replace('_', ' ')}: {'Positivo' if resultado == 1 else 'Negativo'}"
-            pdf.drawString(100, y, texto)
-            y -= 20
-        grafico_buffer = generar_grafico_predicciones_semanales(predicciones_semanales)
-        img = Image(grafico_buffer, width=400, height=200)
-        img.drawOn(pdf, 100, y - 220)
-                # Finaliza y retorna
+        y_info = height - margin - 150
+        
+        # Ajustar texto largo para nombre
+        nombre = user_info.get('name', 'N/A')
+        if len(nombre) > 30:
+            nombre = nombre[:27] + "..."
+        pdf.drawString(margin + 20, y_info, f"Nombre: {nombre}")
+        y_info -= 25
+        
+        gender_code = user_info.get('sex', None)
+        gender_text = "Masculino" if gender_code == 1 else "Femenino" if gender_code == 0 else "No especificado"
+        pdf.drawString(margin + 20, y_info, f"Género: {gender_text}")
+        y_info -= 25
+        
+        # Ajustar texto largo para email
+        email = user_info.get('email', 'N/A')
+        if len(email) > 30:
+            email = email[:27] + "..."
+        pdf.drawString(margin + 20, y_info, f"Correo: {email}")
+        y_info -= 25
+        
+        age = user_info.get('age', 'N/A')
+        pdf.drawString(margin + 20, y_info, f"Edad: {age if age != 'N/A' else 'N/A'}")
+        
+        # --- Resultados del Diagnóstico ---
+        pdf.setFillColorRGB(0.3, 0.3, 0.3)
+        pdf.setFont("Helvetica-Bold", 14)
+        pdf.drawString(margin, height - margin - 250, "RESULTADOS DEL DIAGNÓSTICO")
+        
+        enfermedades = {
+            'diabetes': 'Diabetes',
+            'cancer': 'Cáncer de Mama',
+            'heart_disease': 'Cardiopatía'
+        }
+        
+        y_results = height - margin - 280
+        
+        for clave, nombre in enfermedades.items():
+            datos = predictions.get(clave, {})
+            resultado = datos.get('result', 'N/A')
+            probabilidad = datos.get('probability', 0)
+            
+            # Ajustar texto de resultado si es muy largo
+            resultado_display = str(resultado)
+            if len(resultado_display) > 15:
+                resultado_display = resultado_display[:12] + "..."
+            
+            # Color según el resultado
+            if resultado == 'Positivo' or resultado == 'Riesgo Alto':
+                pdf.setFillColorRGB(0.8, 0.2, 0.2)  # Rojo para positivo/alto riesgo
+            else:
+                pdf.setFillColorRGB(0.2, 0.6, 0.2)  # Verde para negativo
+            
+            # Cuadro de resultado ajustado
+            box_height = 30
+            pdf.setStrokeColorRGB(0.7, 0.7, 0.7)
+            pdf.rect(margin, y_results - 5, content_width, box_height, fill=0, stroke=1)
+            
+            # Nombre de enfermedad (ajustado si es muy largo)
+            nombre_display = nombre
+            if len(nombre) > 15:
+                nombre_display = nombre[:12] + "..."
+            
+            pdf.setFont("Helvetica-Bold", 12)
+            pdf.drawString(margin + 15, y_results + 10, nombre_display)
+            
+            # Resultado con texto ajustado
+            pdf.setFont("Helvetica", 12)
+            pdf.drawString(margin + 150, y_results + 10, f"Resultado: {resultado_display}")
+            
+            # Barra de probabilidad ajustada
+            bar_width = 80
+            pdf.setFillColorRGB(0.9, 0.9, 0.9)
+            pdf.rect(margin + 300, y_results + 5, bar_width, 10, fill=1, stroke=1)
+            
+            if probabilidad > 0:
+                if resultado == 'Positivo' or resultado == 'Riesgo Alto':
+                    pdf.setFillColorRGB(0.8, 0.2, 0.2)
+                else:
+                    pdf.setFillColorRGB(0.2, 0.6, 0.2)
+                prob_width = (probabilidad / 100) * bar_width
+                pdf.rect(margin + 300, y_results + 5, prob_width, 10, fill=1, stroke=0)
+            
+            # Porcentaje
+            pdf.setFillColorRGB(0, 0, 0)
+            pdf.drawString(margin + 390, y_results + 10, f"{probabilidad:.1f}%")
+            
+            y_results -= 40
+            
+            # Verificar si queda espacio en la página
+            if y_results < margin + 50:
+                pdf.showPage()
+                y_results = height - margin - 50
+                pdf.setFont("Helvetica", 12)
+        
+        # --- Pie de página mejorado ---
+        pdf.setFillColorRGB(0.5, 0.5, 0.5)
+        pdf.setFont("Helvetica", 8)
+
+        # Primera línea del pie (centrada)
+        pdf.drawCentredString(width/2, 40, "HealthPredict Pro - Sistema de Diagnóstico Predictivo")
+
+        # Segunda línea del pie (ajustada a la izquierda con margen)
+        footer_line2 = "Este reporte es generado automáticamente y no sustituye la evaluación de un profesional médico."
+        pdf.drawString(margin, 30, footer_line2)  # Alineado a la izquierda
+
+        # Fecha de generación (ajustada a la derecha)
+        fecha = datetime.now().strftime("%d/%m/%Y %H:%M")
+        fecha_text = f"Generado el: {fecha}"
+        # Calculamos el ancho del texto para alinear correctamente
+        fecha_width = pdf.stringWidth(fecha_text, "Helvetica", 8)
+        pdf.drawString(width - margin - fecha_width, 30, fecha_text)  # Alineado a la derecha
         pdf.save()
         buffer.seek(0)
 
         response = send_file(
             buffer,
             as_attachment=True,
-            download_name='diagnostico_medico.pdf',
+            download_name=f"diagnostico_{user_info.get('name', 'paciente').replace(' ', '_')}.pdf",
             mimetype='application/pdf'
         )
         return _corsify_actual_response(response)
@@ -233,9 +336,6 @@ def generate_pdf():
         response = jsonify({'error': str(e)})
         response.status_code = 500
         return _corsify_actual_response(response)
-
-
-
 # Funciones auxiliares para CORS
 def _build_cors_preflight_response():
     response = make_response()

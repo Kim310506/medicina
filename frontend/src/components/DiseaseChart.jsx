@@ -15,8 +15,23 @@ const DiseaseChart = ({ predictions }) => {
 
   if (!chartData) return <p>Cargando gráfico...</p>;
 
-  const toPercentage = arr => arr.map(x => Math.round(x * 10000) / 100); // 2 decimales
-
+const toPercentage = arr => 
+  arr.map(x => {
+    const num = Number(x);
+    return isNaN(num) || !isFinite(num) ? 0 : Math.round(num * 10000) / 100;
+  });
+// Antes del return
+if (
+  !Array.isArray(chartData.days) ||
+  !Array.isArray(chartData.diabetes) ||
+  !Array.isArray(chartData.cancer) ||
+  !Array.isArray(chartData.heart_disease) ||
+  chartData.days.length !== chartData.diabetes.length ||
+  chartData.days.length !== chartData.cancer.length ||
+  chartData.days.length !== chartData.heart_disease.length
+) {
+  return <p>Error en los datos del gráfico.</p>;
+}
     const options = {
     chart: {
         type: 'line',

@@ -5,13 +5,40 @@ function RecoveryChart({ symptoms, userInfo }) {
   const [chartData, setChartData] = useState(null);
 
   useEffect(() => {
-    axios.post('https://medicina-v7gn.onrender.com/recovery_plot', {
-      symptoms,
-      userInfo
-    }).then(response => {
-      setChartData(response.data);
-    });
-  }, [symptoms, userInfo]);
+  axios.post('https://medicina-v7gn.onrender.com/recovery_plot', {
+    symptoms,
+    userInfo
+  }).then(response => {
+    // Diccionario de reemplazo de nombres
+const nameMap = {
+        "Glucose": "Glucosa",
+        "BloodPressure": "Presión arterial",
+        "peso": "Peso (kg)",
+        "estatura": "Estatura (m)",
+        "BMI": "Índice de Masa Corporal (IMC)",
+        "Pregnancies": "Embarazos",
+        "SkinThickness": "Grosor de piel",
+        "Insulin": "Insulina",
+        "DiabetesPedigreeFunction": "Historial familiar de diabetes",
+        "RADIUS MEAN": "Radio promedio del tumor",
+        "TEXTURE MEAN": "Textura promedio del tumor",
+        "PERIMETER MEAN": "Perímetro promedio del tumor",
+        "TRESTBPS": "Presión arterial en reposo",
+        "OLDPEAK": "Depresión del ST",
+        "CHOLESTEROL": "Colesterol",
+      };
+
+
+    // Renombrar las series
+    const renamedSeries = response.data.series.map(serie => ({
+      ...serie,
+      name: nameMap[serie.name.toUpperCase()] || serie.name
+    }));
+
+    setChartData({ ...response.data, series: renamedSeries });
+  });
+}, [symptoms, userInfo]);
+
 
   const options = {
     chart: {
@@ -30,13 +57,10 @@ function RecoveryChart({ symptoms, userInfo }) {
     },
     yaxis: {
       labels: { formatter: val => val.toFixed(0) },
-      title: { text: 'Value' }
+      title: { text: 'Valor' }
     },
     xaxis: { type: 'datetime' },
-    tooltip: {
-      shared: false,
-      y: { formatter: val => val.toFixed(2) }
-    }
+    tooltip: { y: { formatter: val => val.toFixed(2) } },
   };
 
   return chartData ? (
