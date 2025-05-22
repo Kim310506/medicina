@@ -141,7 +141,7 @@ function actualizarGrafico(symptoms, userInfo) {
     setError(null);
 
     try {
-      const response = await axios.post("http://127.0.0.1:5000/predict", {
+      const response = await axios.post("https://medicina-v7gn.onrender.com/predict", {
         symptoms,
         userInfo,
       });
