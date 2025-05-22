@@ -68,7 +68,7 @@ def predict():
         return _corsify_actual_response(jsonify({'error': str(e)}), 500)
 # Simulación de 7 días de predicciones
 
-@app.route('/disease_prediction_plot', methods=['POST'])
+@app.route('/disease_prediction_plot',  methods=['GET', 'POST'])
 def disease_prediction_plot():
     data = request.get_json()
     print('INFORMACION', data)
