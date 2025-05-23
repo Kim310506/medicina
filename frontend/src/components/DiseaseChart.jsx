@@ -8,7 +8,11 @@ const DiseaseChart = ({ predictions }) => {
   useEffect(() => {
     if (predictions) {
       axios.post('https://medicina-v7gn.onrender.com/disease_prediction_plot', { predictions })
-        .then(res => setChartData(res.data))
+        .then(res => {
+  console.log('📊 Datos recibidos del backend:', res.data); // 👈 AÑADE ESTO
+  setChartData(res.data);
+})
+
         .catch(err => console.error('Error al obtener datos:', err));
     }
   }, [predictions]);
@@ -20,18 +24,7 @@ const toPercentage = arr =>
     const num = Number(x);
     return isNaN(num) || !isFinite(num) ? 0 : Math.round(num * 10000) / 100;
   });
-// Antes del return
-if (
-  !Array.isArray(chartData.days) ||
-  !Array.isArray(chartData.diabetes) ||
-  !Array.isArray(chartData.cancer) ||
-  !Array.isArray(chartData.heart_disease) ||
-  chartData.days.length !== chartData.diabetes.length ||
-  chartData.days.length !== chartData.cancer.length ||
-  chartData.days.length !== chartData.heart_disease.length
-) {
-  return <p>Error en los datos del gráfico.</p>;
-}
+
     const options = {
     chart: {
         type: 'line',
