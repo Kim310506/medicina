@@ -87,12 +87,23 @@ const DiseaseForm = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  const handleUserInfoChange = (e) => {
-    setUserInfo({
-      ...userInfo,
-      [e.target.name]: e.target.value,
-    });
-  };
+  const handleUserInfoChange = (event) => {
+  const { name, value } = event.target;
+
+  setUserInfo((prev) => ({
+    ...prev,
+    [name]: value,
+  }));
+
+  // Si el género se cambia a masculino (1), poner embarazos en 0
+  if (name === "sex" && parseInt(value) === 1) {
+    setSymptoms((prev) => ({
+      ...prev,
+      Pregnancies: 0,
+    }));
+  }
+};
+
 
   const handleSymptomsChange = (e) => {
     setSymptoms({
@@ -360,17 +371,20 @@ useEffect(() => {
   />
 </Grid>
 
-          <Grid item xs={12} sm={6} md={4}>
-  <TextField
-    fullWidth
-    label="Número de Embarazos"
-    name="Pregnancies"
-    type="number"
-    value={symptoms.Pregnancies}
-    onChange={handleSymptomsChange}
-    inputProps={{ min: 0 }}
-  />
-</Grid>
+          {userInfo.sex === 0 && (
+  <Grid item xs={12} sm={6} md={4}>
+    <TextField
+      fullWidth
+      label="Número de Embarazos"
+      name="Pregnancies"
+      type="number"
+      value={symptoms.Pregnancies}
+      onChange={handleSymptomsChange}
+      inputProps={{ min: 0 }}
+    />
+  </Grid>
+)}
+
 
 <Grid item xs={12} sm={6} md={4}>
   <TextField
